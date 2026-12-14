@@ -25,7 +25,7 @@
 </svg>
 </section></div>
 <div class="dark" id="demo"><section class="wrap pair replay">
-<video controls playsinline preload="metadata" aria-label="Recorded Minecraft run on cave 200033" src="demos/flagship_3d_preview.mp4#t=0.1"></video>
+<video controls playsinline preload="metadata" aria-label="Recorded Minecraft run on cave 200033" src="../demos/flagship_3d_preview.mp4#t=0.1"></video>
 <div><small>Live Minecraft 1.21 &nbsp; / &nbsp; Recorded run</small>
 <h2>Two diamonds in 25 steps</h2>
 <p>We connected our trained agent to Minecraft through CraftGround. On unseen cave #200033, it collected both diamonds without touching lava.</p>
@@ -37,9 +37,9 @@
 <h2>How do you teach a miner?</h2>
 <p class="intro">Give it a score. The agent tries actions, sees the outcome, and adjusts which moves it favors. Over many attempts it learns a <strong>policy</strong>, a rule for choosing what to do next.</p>
 <div class="clips">
-<figure><video controls playsinline preload="metadata" src="demos/success.mp4#t=0.1" aria-label="2D diamond collection"></video><figcaption><b>Collect the diamond</b>A reward makes the goal worth pursuing.</figcaption></figure>
-<figure><video controls playsinline preload="metadata" src="demos/lava.mp4#t=0.1" aria-label="2D lava death"></video><figcaption><b>Fall into lava</b>A penalty teaches the agent to avoid danger.</figcaption></figure>
-<figure><video controls playsinline preload="metadata" src="demos/stuck.mp4#t=0.1" aria-label="2D timeout"></video><figcaption><b>Run out of time</b>Each step costs points, so shorter routes pay off.</figcaption></figure>
+<figure><video controls playsinline preload="metadata" src="../demos/success.mp4#t=0.1" aria-label="2D diamond collection"></video><figcaption><b>Collect the diamond</b>A reward makes the goal worth pursuing.</figcaption></figure>
+<figure><video controls playsinline preload="metadata" src="../demos/lava.mp4#t=0.1" aria-label="2D lava death"></video><figcaption><b>Fall into lava</b>A penalty teaches the agent to avoid danger.</figcaption></figure>
+<figure><video controls playsinline preload="metadata" src="../demos/stuck.mp4#t=0.1" aria-label="2D timeout"></video><figcaption><b>Run out of time</b>Each step costs points, so shorter routes pay off.</figcaption></figure>
 </div>
 <p>On this 2D grid, Q-learning could store a score for each move at each position. In 3D, the agent also had to handle walls, ledges and multiple diamonds. We compared that table with four neural network approaches.</p>
 </section>
