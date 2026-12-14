@@ -8,7 +8,7 @@ Can an agent find every diamond in a cave it has never seen? We started with a 2
 
 ## Demo
 
-Open [portfolio/index.html](portfolio/index.html) locally in a browser to watch the demos and explore the findings. The [research notebook](project.ipynb) covers the experiments in detail.
+Open [docs/index.html](docs/index.html) locally in a browser to watch the demos and explore the findings. The [research notebook](project.ipynb) covers the experiments in detail.
 
 <table>
   <tr>
