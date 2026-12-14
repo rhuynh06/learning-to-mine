@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learning to Mine · Reinforcement learning in Minecraft</title>
+<meta name="description" content="Can a Minecraft agent mine diamonds in a cave it has never seen? Watch the demos and explore results from 150 unseen caves.">
+<link rel="stylesheet" href="portfolio.css">
+</head>
+<body id="top">
+<header><nav class="wrap" aria-label="Main">
+<a class="brand" href="#top"><span aria-hidden="true">◆</span> Learning to Mine</a>
+<a href="#demo">Demo</a><a href="#study">Method</a><a href="#results">Results</a>
+<a href="https://github.com/rhuynh06/learning-to-mine">GitHub ↗</a>
+</nav></header>
+<main>
+<div class="grid"><section class="wrap pair hero">
+<div><small>CS 175 &nbsp; / &nbsp; Reinforcement learning</small>
+<h1>Can an agent<br>learn to <em>mine?</em></h1>
+<p>Finding diamonds is easy when you know the route. Could a Minecraft agent find them all in a cave it had never seen?</p>
+<a class="button" href="#demo">▶ &nbsp; Watch the demo</a> <a class="more" href="#results">See results ↓</a>
+</div>
+<svg id="cave" viewBox="-258 -185 516 390" role="img" aria-label="Illustration of a block cave with a yellow robot, lava pools and blue diamond ore">
+<defs><filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+</svg>
+</section></div>
+<div class="dark" id="demo"><section class="wrap pair replay">
+<video controls playsinline preload="metadata" aria-label="Recorded Minecraft run on cave 200033" src="demos/flagship_3d_preview.mp4#t=0.1"></video>
+<div><small>Live Minecraft 1.21 &nbsp; / &nbsp; Recorded run</small>
+<h2>Two diamonds in 25 steps</h2>
+<p>We connected our trained agent to Minecraft through CraftGround. On unseen cave #200033, it collected both diamonds without touching lava.</p>
+<p>This run shows the agent in the game. We measured success rates separately in a fast simulator.</p>
+<a href="https://drive.google.com/drive/folders/1EXONROrmXcMDJErIOP3tXzlNtt1PXMF3">Full recordings ↗</a></div>
+</section></div>
+<section class="wrap" id="study">
+<small>01 &nbsp; / &nbsp; The prototype</small>
+<h2>How do you teach a miner?</h2>
+<p class="intro">Give it a score. The agent tries actions, sees the outcome, and adjusts which moves it favors. Over many attempts it learns a <strong>policy</strong>, a rule for choosing what to do next.</p>
+<div class="clips">
+<figure><video controls playsinline preload="metadata" src="demos/success.mp4#t=0.1" aria-label="2D diamond collection"></video><figcaption><b>Collect the diamond</b>A reward makes the goal worth pursuing.</figcaption></figure>
+<figure><video controls playsinline preload="metadata" src="demos/lava.mp4#t=0.1" aria-label="2D lava death"></video><figcaption><b>Fall into lava</b>A penalty teaches the agent to avoid danger.</figcaption></figure>
+<figure><video controls playsinline preload="metadata" src="demos/stuck.mp4#t=0.1" aria-label="2D timeout"></video><figcaption><b>Run out of time</b>Each step costs points, so shorter routes pay off.</figcaption></figure>
+</div>
+<p>On this 2D grid, Q-learning could store a score for each move at each position. In 3D, the agent also had to handle walls, ledges and multiple diamonds. We compared that table with four neural network approaches.</p>
+</section>
+<section class="wrap pair fixed">
+<div><small>02 &nbsp; / &nbsp; Fixed caves</small><h2>Did it learn the route or the skill?</h2>
+<p>We trained five agents on the easy cave, froze their weights, then changed the map. Testing without further training is called <strong>zero-shot transfer</strong>.</p>
+<p>All five mastered easy. Only A2C and PPO cleared medium. On hard, every agent failed to collect the full set.</p></div>
+<div><table><caption>Simulator · Greedy clear rate</caption>
+<thead><tr><th>Agent</th><th>Easy</th><th>Medium</th><th>Hard</th></tr></thead>
+<tbody>
+<tr><th>Q-learning</th><td>100%</td><td>0%</td><td>0%</td></tr>
+<tr><th>DQN</th><td>100%</td><td>0%</td><td>0%</td></tr>
+<tr><th>REINFORCE</th><td>100%</td><td>0%</td><td>0%</td></tr>
+<tr><th>A2C</th><td>100%</td><td>100%</td><td>0%</td></tr>
+<tr><th>PPO</th><td>100%</td><td>100%</td><td>0%</td></tr>
+</tbody></table>
+<p class="note">50 attempts per agent per map, always taking the highest-ranked action. Repeating one map tests consistency on that layout.</p></div>
+</section>
+<section class="wrap">
+<small>03 &nbsp; / &nbsp; Procedural caves</small>
+<h2>Change the map during training</h2>
+<div class="pair"><div><p>Our generator built caves with different walls, elevations, lava and ore. A search algorithm checked that every diamond was reachable. We reserved 150 unseen layouts for testing.</p>
+<p>Our strongest agent used <strong>Proximal Policy Optimization (PPO)</strong>. It learns from batches of attempts, limiting how sharply its action preferences change with each update.</p></div>
+<div><p>We gave it a 7 × 5 × 7 block view that rotates with its heading. A neural network looks for nearby patterns, so “lava ahead” looks familiar whichever way the agent faces.</p>
+<p>This agent cleared all three fixed caves. We also changed the training maps, inputs and controls, so that improvement alone cannot tell us which change mattered most.</p></div></div>
+<details><summary>What did the 12-model comparison tell us?</summary>
+<p>We tested a random baseline, the five single-cave agents, multi-cave DQN and five multi-cave PPO variants. On extra-large caves, PPO with a flat feature list cleared 8% greedily. With a map-aligned 7 × 5 × 7 view it cleared 58%, and with the rotating view it cleared 62%. The smaller rotating view reached 40%, so rotation alone was no guarantee of success.</p>
+<p>Fixed caves allow jumps onto stone ledges. Generated caves also allow landing on ore and bedrock with sufficient headroom. Compare agents within the same test suite.</p></details>
+</section>
+<div class="dark" id="results"><section class="wrap">
+<small>04 &nbsp; / &nbsp; Simulator results</small>
+<h2>Same agent, two ways to choose</h2>
+<p class="intro"><strong>Greedy</strong> always takes the most likely action. <strong>Sampling</strong> draws from the probabilities the agent learned. A less likely move can break a loop when two places look alike.</p>
+<div class="plot">
+<div class="legend"><span>Greedy</span><span>Sampled</span></div>
+<table id="chart"><caption>Full clears out of 50 unseen caves per size</caption>
+<tbody>
+<tr><th scope="row">Training size</th><td><div style="width:94%">47</div><div style="width:98%">49</div></td></tr>
+<tr><th scope="row">Larger</th><td><div style="width:78%">39</div><div style="width:100%">50</div></td></tr>
+<tr><th scope="row">Extra large</th><td><div style="width:62%">31</div><div style="width:88%">44</div></td></tr>
+</tbody></table>
+</div>
+<div class="pair"><div><h3>13 more clears</h3><p>On extra-large caves, sampling raised the clear rate from 62% to 88%. Timeouts dropped from 17 to 2. The frozen agent could get past obstacles that repeatedly stalled greedy play.</p></div>
+<div><h3>Twice as many lava deaths</h3><p>Fatal falls rose from 2 to 4 on those same 50 caves. Trying another move helped overall, but sometimes that move was dangerous.</p></div></div>
+<p class="note">One run per layout per strategy, seed 50. Larger tiers also have more diamonds and longer time limits. These results describe one trained policy on this test set.</p>
+</section></div>
+<section class="wrap end"><small>05 &nbsp; / &nbsp; Takeaway</small>
+<h2>A perfect score on one map can hide a brittle strategy.</h2>
+<p class="intro">Training on varied caves and using a local view produced an agent that could handle unfamiliar layouts. Its biggest remaining challenge is knowing when to try something different. Next, we’d test whether remembering recent moves can prevent loops without increasing lava deaths, and repeat training with different seeds.</p>
+<a class="button" href="https://github.com/rhuynh06/learning-to-mine/blob/main/project.ipynb">Research notebook ↗</a>
+<a class="more" href="https://github.com/rhuynh06/learning-to-mine/tree/main/src/outputs/evaluations">Evaluation data ↗</a>
+</section></main>
+<footer><div class="wrap">Sarah Matsuura · Ryan Huynh · Nickolas Yang <a href="#top">Back to top ↑</a></div></footer>
+<script src="cave.js"></script>
+</body></html>
