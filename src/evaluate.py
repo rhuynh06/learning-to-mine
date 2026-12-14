@@ -1,4 +1,5 @@
 """Evaluate saved 3D agents on all caves; reusable metrics and viewer helpers."""
+import argparse
 import csv
 import hashlib
 import importlib
@@ -10,6 +11,7 @@ import torch
 
 from src.environment import MCEnv
 from src.models import A2C, DQN, PG, PPOAgent, QLearningAgent, RandomAgent
+from src.utils.reports import new_report_dir
 from src.utils.training_utils import cave_metadata
 
 
@@ -204,7 +206,7 @@ def load_agents(output_dir=OUTPUT_DIR, seed=50, checkpoints=None):
                 hidden_size = weights["arr_0"].shape[0]
             agent = {"REINFORCE": PG, "A2C": A2C, "PPO": PPOAgent}[name](h_size=hidden_size)
         if name == "A2C":
-            agent.load(path, output_dir / "critic.npz")
+            agent.load(path, output_dir / filenames[1])
         else:
             agent.load(path)
         agents[name] = agent
@@ -302,7 +304,11 @@ def run_suite(output_dir=OUTPUT_DIR, n_episodes=50, seed=50, max_steps=100,
     }
 
 
-def save_results(report, output_dir=OUTPUT_DIR):
+def save_results(report, output_dir=None):
+    if output_dir is None:
+        settings = report["settings"]
+        policy = settings.get("runs", [settings])[0]["policy"]
+        output_dir = new_report_dir(policy)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "evaluation_all_caves.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
@@ -310,6 +316,7 @@ def save_results(report, output_dir=OUTPUT_DIR):
         writer = csv.DictWriter(f, fieldnames=list(report["results"][0]))
         writer.writeheader()
         writer.writerows(report["results"])
+    return output_dir
 
 
 MODEL_CONFIGS = {
@@ -367,17 +374,20 @@ def run_configured(show_viewer=True, *, protocol="greedy", eval_epsilon=EVAL_EPS
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Evaluate the configured fixed-cave checkpoints.")
+    parser.add_argument("--protocol", choices=("greedy", "stochastic"), default="greedy")
+    args = parser.parse_args()
     try:
-        report = run_configured(show_viewer=False, protocol="greedy") # change to True to show rendering
+        report = run_configured(show_viewer=False, protocol=args.protocol)
     except KeyboardInterrupt:
         print("Evaluation stopped; no results saved.")
         return
-    save_results(report, OUTPUT_DIR)
+    report_dir = save_results(report)
     for row in report["results"]:
         print(f"{row['mode']:12} {row['map']:12} {row['agent']:10} | success {row['success_rate']:.0%} "
               f"| return {row['mean_reward']:.2f} | steps {row['mean_steps']:.1f} "
               f"| policy={row['policy_mode']} | epsilon={row['eval_epsilon']}")
-    print(f"Saved evaluation_all_caves.json and .csv to {OUTPUT_DIR}")
+    print(f"Saved evaluation_all_caves.json and .csv to {report_dir}")
 
 
 if __name__ == "__main__":

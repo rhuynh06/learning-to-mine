@@ -17,6 +17,7 @@ import numpy as np
 
 from src.cave_maps import (
     BlockType,
+    CAVE_MAPS,
     compile_map_to_mc_commands,
     get_cave_map,
     translation_key_to_block_type,
@@ -252,6 +253,9 @@ class MCEnv(gym.Env):
     def _load_cave_map(self, cave_map):
         """ Install a CaveMapSpec and allocate pre-padded grid and visited views. """
         self.cave_map = cave_map
+        # Registered fixed caves use the original stone-only jump rule for all agents.
+        # Procedural caves allow diamond and bedrock ledges and require takeoff headroom.
+        self._fixed_cave = cave_map.name in CAVE_MAPS
         self.width = int(cave_map.width)
         self.length = int(cave_map.length)
         self.height = int(cave_map.height)
@@ -717,6 +721,24 @@ class MCEnv(gym.Env):
             return BlockType.BEDROCK
         return BlockType(int(self._grid[x, y, z]))
 
+    def _jump_destination(self, x, y, z):
+        """Resolve a forward jump for either action space on the currently loaded cave."""
+        dx, dz = self._facing_delta()
+        nx, nz = x + dx, z + dz
+        block = self._get_block(nx, y, nz)
+        if self._get_block(nx, y + 1, nz) != BlockType.AIR:
+            return x, y, z
+        if block in (BlockType.AIR, BlockType.LAVA):
+            return nx, y, nz
+        if self._fixed_cave:
+            if block != BlockType.STONE:
+                return x, y, z
+        elif self._get_block(x, y + 2, z) != BlockType.AIR:
+            return x, y, z
+        if self._get_block(nx, y + 2, nz) != BlockType.AIR:
+            return x, y, z
+        return nx, y + 1, nz
+
     def _step_fast_sim(self, action):
         """ Step the NumPy cave grid simulator for one discrete action. """
         # block ids: 0=air, 1=stone, 2=lava, 3=diamond, 4=bedrock
@@ -741,19 +763,7 @@ class MCEnv(gym.Env):
                 if (foot_b == 0 or foot_b == 2) and head_b == 0:
                     x, z = nx, nz
             elif action == int(EgocentricAction.JUMP_FORWARD):
-                dx, dz = self._facing_delta()
-                nx, nz = x + dx, z + dz
-                # require ceiling headroom above current head to climb onto any solid 1-block ledge
-                ledge_b = int(padded[nx + pad, y + pad, nz + pad])
-                if (
-                    int(padded[x + pad, y + 2 + pad, z + pad]) == 0
-                    and (ledge_b == 1 or ledge_b == 3 or ledge_b == 4)
-                    and int(padded[nx + pad, y + 1 + pad, nz + pad]) == 0
-                    and int(padded[nx + pad, y + 2 + pad, nz + pad]) == 0
-                ):
-                    x, y, z = nx, y + 1, nz
-                elif (ledge_b == 0 or ledge_b == 2) and int(padded[nx + pad, y + 1 + pad, nz + pad]) == 0:
-                    x, z = nx, nz
+                x, y, z = self._jump_destination(x, y, z)
             elif action == int(EgocentricAction.MINE_FRONT):
                 # mine front foot and head blocks in place without auto-stepping forward
                 dx, dz = self._facing_delta()
@@ -779,20 +789,7 @@ class MCEnv(gym.Env):
                     x, z = nx, nz
 
             elif action == int(DiscreteAction.JUMP):
-                dx, dz = self._facing_delta()
-                nx, nz = x + dx, z + dz
-                ledge_b = int(padded[nx + pad, y + pad, nz + pad])
-                # verify ceiling headroom at (x, y+2, z) and allow climbing onto stone, diamond, or bedrock
-                if (
-                    int(padded[x + pad, y + 2 + pad, z + pad]) == 0
-                    and (ledge_b == 1 or ledge_b == 3 or ledge_b == 4)
-                    and int(padded[nx + pad, y + 1 + pad, nz + pad]) == 0
-                    and int(padded[nx + pad, y + 2 + pad, nz + pad]) == 0
-                ):
-                    x, y, z = nx, y + 1, nz
-                elif (ledge_b == 0 or ledge_b == 2) and int(padded[nx + pad, y + 1 + pad, nz + pad]) == 0:
-                    x, z = nx, nz
-
+                x, y, z = self._jump_destination(x, y, z)
             elif action == int(DiscreteAction.MINE):
                 # mine the column directly in front of the agent (foot y and head y+1)
                 dx, dz = self._facing_delta()
@@ -1023,6 +1020,9 @@ class MCEnv(gym.Env):
         ox, oy, oz = self.origin
         x, y, z = self._agent_pos
         nx, nz = x + dx, z + dz
+        if self._fixed_cave and self._get_block(nx, y, nz) in (BlockType.DIAMOND_ORE, BlockType.BEDROCK):
+            return self._cg_tick(no_op_v2())
+
         # make sure player is centered, facing target_yaw, and is_on_ground before pressing jump
         self._cg_tp_and_settle(
             ox + x + 0.5, oy + y, oz + z + 0.5, target_yaw, pitch=0.0, force=False, require_ground=True

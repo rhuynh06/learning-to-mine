@@ -3,6 +3,7 @@
 
 from collections import deque
 import math
+import sys
 import time
 from types import SimpleNamespace
 
@@ -385,7 +386,9 @@ def test_gymnasium_check_env_new_modes_and_legacy_parity():
         env.close()
 
 
-def test_craftground_mock_floor_mine_guard_and_smooth_turns():
+def test_craftground_mock_floor_mine_guard_and_smooth_turns(monkeypatch):
+    monkeypatch.setitem(sys.modules, "craftground.environment.action_space", SimpleNamespace(no_op_v2=dict))
+
     # test _step_craftground parity logic with a fake backend simulating 2-tick tp lag and camera_yaw
     class FakeCG:
         def __init__(self, origin, pos, yaw):
@@ -483,6 +486,12 @@ def test_craftground_mock_floor_mine_guard_and_smooth_turns():
     assert len(info["frames"]) >= 5
     assert env._agent_yaw == 90.0
     assert fake.on_ground is True
+
+    # Fixed-cave jumps must not send Minecraft onto the adjacent diamond.
+    fake.actions.clear()
+    env._agent_pos = [6, 1, 5]
+    env.step(int(EgocentricAction.JUMP_FORWARD))
+    assert fake.actions and not any(a.get("jump") or a.get("forward") for a in fake.actions)
     env.env = None
     env.close()
 

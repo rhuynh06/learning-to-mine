@@ -1,0 +1,7 @@
+map,agent,training_map,evaluation_kind,policy_mode,eval_epsilon,n_episodes,mean_reward,std_reward,success_rate,mean_diamonds,lava_death_rate,timeout_rate,mean_steps,mean_steps_success,mode,seed,max_steps
+easy_cave,Random,,baseline,random,,50,-109.44,59.08473914641581,0.1,0.1,0.72,0.18,47.44,48.0,fast_sim,50,100
+easy_cave,Q-learning,easy_cave,same map,greedy,0.0,50,92.0,0.0,1.0,1.0,0.0,0.0,8.0,8.0,fast_sim,50,100
+easy_cave,DQN,easy_cave,same map,greedy,0.0,50,92.0,0.0,1.0,1.0,0.0,0.0,8.0,8.0,fast_sim,50,100
+easy_cave,REINFORCE,easy_cave,same map,greedy,,50,88.0,0.0,1.0,1.0,0.0,0.0,12.0,12.0,fast_sim,50,100
+easy_cave,A2C,easy_cave,same map,greedy,,50,89.0,0.0,1.0,1.0,0.0,0.0,11.0,11.0,fast_sim,50,100
+easy_cave,PPO,easy_cave,same map,greedy,,50,92.0,0.0,1.0,1.0,0.0,0.0,8.0,8.0,fast_sim,50,100

@@ -2,7 +2,7 @@
 # subcommands (run from repo root):
 #   python -m src.procedural_study train-dqn-single (train fallback custom dqn on fixed easy_cave)
 #   python -m src.procedural_study train-dqn-multicave (train custom dqn on random procedural caves)
-#   python -m src.procedural_study train-sb3 --configs sb3_c_ego_7x5x7 (train sb3 ppo variants)
+#   python -m src.procedural_study train-sb3 (train sb3 ppo variants)
 #   python -m src.procedural_study evaluate (evaluate all saved checkpoints across all 6 cave suites)
 #
 # benchmark suites evaluated in `evaluate`:
@@ -17,7 +17,7 @@
 # 2) evaluation runs both a deterministic pass (always picking the highest-value/highest-probability action)
 #    and a stochastic pass (sampling from policy probabilities, or 5% random moves for q-learning/dqn)
 #    to measure how often greedy policies get trapped in repeating loops in locally observed caves.
-# outputs are written to src/outputs/procedural_study/study_results.{csv,json} and study_results_stochastic.csv.
+# outputs are written to a fresh directory under src/outputs/evaluations/ by the CLI.
 
 import argparse
 import csv
@@ -28,6 +28,7 @@ import time
 import numpy as np
 import torch
 
+from src.utils.reports import new_report_dir
 from src.cave_maps import get_cave_map
 from src.environment import MCEnv
 from src.models import A2C, DQN, PG, PPOAgent, QLearningAgent, RandomAgent
@@ -1059,10 +1060,12 @@ def run_unified_evaluation(
     seed=50,
     include_stochastic=True,
     metadata_extra=None,
+    report_dir=None,
 ):
     """ Evaluate all baseline, scratch, and SB3 models across fixed, in_dist, OOD, and OOD-XL suites. """
     study_dir = Path(study_dir)
-    study_dir.mkdir(parents=True, exist_ok=True)
+    report_dir = Path(report_dir) if report_dir is not None else new_report_dir("procedural")
+    report_dir.mkdir(parents=True, exist_ok=True)
     # single-threaded cpu avoids thread-contention overhead on tiny batch-size-1 rollouts
     torch.set_num_threads(1)
 
@@ -1146,7 +1149,7 @@ def run_unified_evaluation(
     timeout_audit = _summarize_deadlock_timeouts(flagship_id, per_cave_records)
 
     # write deterministic metrics to study_results.csv and optional stochastic metrics to study_results_stochastic.csv
-    csv_path = study_dir / "study_results.csv"
+    csv_path = report_dir / "study_results.csv"
     with csv_path.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
@@ -1154,7 +1157,7 @@ def run_unified_evaluation(
 
     stoch_csv_path = None
     if stoch_rows:
-        stoch_csv_path = study_dir / "study_results_stochastic.csv"
+        stoch_csv_path = report_dir / "study_results_stochastic.csv"
         with stoch_csv_path.open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=list(stoch_rows[0].keys()))
             writer.writeheader()
@@ -1234,7 +1237,7 @@ def run_unified_evaluation(
         report["run_metadata"] = metadata_extra
 
     # allow_nan=False enforces strict standard json so NaN/Infinity values cannot slip into saved reports
-    json_path = study_dir / "study_results.json"
+    json_path = report_dir / "study_results.json"
     json_path.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     if stoch_csv_path is not None:
         print(f"Saved {csv_path}, {stoch_csv_path}, and {json_path}", flush=True)

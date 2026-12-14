@@ -5,9 +5,9 @@ from gymnasium.utils.env_checker import check_env
 import numpy as np
 
 from src.cave_maps import CAVE_MAPS, compile_map_to_mc_commands, get_cave_map
-from src.environment import DiscreteAction, MCEnv
+from src.environment import DiscreteAction, EgocentricAction, MCEnv
 from src.utils.training_utils import cave_metadata
-from src.evaluate import evaluate_agent
+from src.evaluate import evaluate_agent, load_agents
 from src.models import A2C, DQN, PG, PPOAgent, RandomAgent, QLearningAgent
 
 
@@ -142,3 +142,51 @@ def test_model_skeletons_instantiate():
         assert ppo_agent.net is not None
     finally:
         env.close()
+
+
+def test_a2c_loads_configured_critic(tmp_path):
+    filenames = ("custom_actor.npz", "custom_critic.npz")
+    original = A2C(h_size=8)
+    original.save(tmp_path / filenames[0], tmp_path / filenames[1])
+
+    agents, _ = load_agents(tmp_path, checkpoints={"A2C": filenames})
+    for actual, expected in zip(agents["A2C"].critic.parameters(), original.critic.parameters()):
+        np.testing.assert_array_equal(actual.detach().numpy(), expected.detach().numpy())
+
+
+def test_evaluation_reports_keep_previous_runs(tmp_path, monkeypatch):
+    from src.evaluate import save_results
+    from src.utils import reports
+
+    monkeypatch.setattr(reports, "EVALUATIONS_DIR", tmp_path)
+    paths = []
+    for policy in ("greedy", "stochastic", "greedy"):
+        report = {"settings": {"runs": [{"policy": policy}]}, "results": [{"policy_mode": policy}]}
+        path = save_results(report)
+        assert path.name.startswith(policy + "-")
+        paths.append(path)
+    assert len(set(paths)) == 3
+    for path in paths:
+        assert (path / "evaluation_all_caves.csv").is_file()
+        assert (path / "evaluation_all_caves.json").is_file()
+
+
+def test_jump_rule_follows_loaded_cave_for_both_action_spaces():
+    from dataclasses import replace
+
+    easy = get_cave_map("easy_cave")
+    # Hold the layout constant for the first reset, then check every registered map.
+    generated = replace(easy, name="proc_in_dist_s200000")
+    for mode, jump in [("cardinal", DiscreteAction.JUMP), ("egocentric", EgocentricAction.JUMP_FORWARD)]:
+        env = MCEnv(action_mode=mode)
+        try:
+            for cave, start in [(easy, (6, 1, 5)), (generated, (6, 1, 5)),
+                                (get_cave_map("medium_cave"), (8, 1, 8)),
+                                (get_cave_map("hard_cave"), (3, 1, 9))]:
+                env.reset(options={"cave_map": cave})
+                env._agent_pos = list(start)
+                env._agent_yaw = 90.0
+                _, _, _, _, info = env.step(int(jump))
+                assert info["pos"] == ((5, 2, 5) if cave is generated else start)
+        finally:
+            env.close()
